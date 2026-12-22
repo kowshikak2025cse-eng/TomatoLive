@@ -1,0 +1,79 @@
+services:
+  - type: web
+    name: tomato-live-api
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: MONGO_URI
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: tomato-live-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: WEBHOOK_TOLERANCE_SECONDS
+        value: 300
+      - key: REQUIRE_PAYMENT_BEFORE_ACCEPT
+        value: "true"
+      - key: ENABLE_EVAL_ENDPOINTS
+        value: "false"
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        value: gpt-4o-mini
+      - key: DISPATCH_RADIUS_METERS
+        value: 5000
+      - key: OFFER_TIMEOUT_SECONDS
+        value: 30
+      - key: RIDER_OFFLINE_SECONDS
+        value: 60
+      - key: CORS_ORIGIN
+        value: "*"
+
+  - type: worker
+    name: tomato-live-worker
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm run worker
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: tomato-live-redis
+          property: connectionString
+      - key: JWT_SECRET
+        sync: false
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: DISPATCH_RADIUS_METERS
+        value: 5000
+      - key: OFFER_TIMEOUT_SECONDS
+        value: 30
+      - key: RIDER_OFFLINE_SECONDS
+        value: 60
+      - key: DISPATCH_CONCURRENCY
+        value: 10
+
+  - type: redis
+    name: tomato-live-redis
+    plan: starter
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
