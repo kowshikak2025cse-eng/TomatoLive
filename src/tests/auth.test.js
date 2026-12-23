@@ -147,23 +147,20 @@ describe('Authentication and Authorization (M1)', () => {
 
   test('POST /api/eval/actors returns exact mandated response structure', async () => {
     const res = await request(app).post('/api/eval/actors').send({
-      riders: 3,
-      restaurants: 2,
-      customers: 2,
+      riders: 10,
+      restaurants: 5,
+      customers: 10,
       near: { lat: 10.123, lng: 76.123 },
       rider_capacity: 2,
     });
     expect(res.status).toBe(201);
     expect(Object.keys(res.body).sort()).toEqual(['customers', 'restaurants', 'riders']);
-    expect(res.body.riders).toHaveLength(3);
-    expect(res.body.restaurants).toHaveLength(2);
-    expect(res.body.customers).toHaveLength(2);
-    expect(res.body.riders[0]).toEqual(
-      expect.objectContaining({
-        id: expect.any(String),
-        token: expect.any(String),
-        capacity: 2,
-      })
-    );
+    expect(res.body.riders).toHaveLength(10);
+    expect(res.body.restaurants).toHaveLength(5);
+    expect(res.body.customers).toHaveLength(10);
+    expect(Object.keys(res.body.riders[0]).sort()).toEqual(['capacity', 'id', 'token']);
+    expect(res.body.riders[0].capacity).toBe(2);
+    expect(Object.keys(res.body.restaurants[0]).sort()).toEqual(['id', 'token']);
+    expect(Object.keys(res.body.customers[0]).sort()).toEqual(['id', 'token']);
   });
 });

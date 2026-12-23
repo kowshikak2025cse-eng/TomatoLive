@@ -141,6 +141,14 @@ describe('SSE Live Tracking (M5) & Grounded AI Support (M7)', () => {
 
     const streamData = await ssePromise;
     expect(streamData).toContain('event: snapshot');
+    expect(streamData).toContain('event: payment');
+    expect(streamData).toContain('event: status');
+    expect(streamData).toContain('"status":"ACCEPTED"');
+    expect(streamData).toContain('"status":"READY"');
+    expect(streamData).toContain('event: assignment');
+    expect(streamData).toContain('event: location');
+    expect(streamData).toContain('10.1255');
+    expect(streamData).toContain('76.1255');
     expect(streamData).toContain('eta_is_estimate');
   });
 

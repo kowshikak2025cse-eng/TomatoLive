@@ -207,15 +207,14 @@ describe('Rider Location & Asynchronous Dispatch Engine (M3 & M4)', () => {
     expect(riderDoc.status).toBe('BUSY');
   });
 
-  test('13. rejects late acceptance after 30s offer expiry', async () => {
+  test('13. rejects late acceptance after 30s offer expiry and offers next rider', async () => {
     const actors = await request(app).post('/api/eval/actors').send({
-      riders: 1,
+      riders: 2,
       restaurants: 1,
       customers: 1,
       near: { lat: 10.123, lng: 76.123 },
       rider_capacity: 2,
     });
-    const rider = actors.body.riders[0];
     const restaurant = actors.body.restaurants[0];
     const customer = actors.body.customers[0];
 
@@ -228,21 +227,28 @@ describe('Rider Location & Asynchronous Dispatch Engine (M3 & M4)', () => {
 
     const d = await dispatchOrder(orderId, 1);
     expect(d.status).toBe('OFFERED');
+    const firstRider = actors.body.riders.find((r) => r.id === d.riderId);
 
-    // Backdate expiresAt to simulate 31 seconds elapsed
+    // Backdate expiresAt to simulate >30 seconds elapsed without acceptance
     await RiderOffer.updateOne(
       { _id: d.offerId },
       { $set: { expiresAt: new Date(Date.now() - 2000) } }
     );
 
+    // Late acceptance must fail with 409 OFFER_EXPIRED
     const lateRes = await request(app)
-      .post(`/api/riders/${rider.id}/offers/${d.offerId}/accept`)
-      .set('Authorization', `Bearer ${rider.token}`);
+      .post(`/api/riders/${firstRider.id}/offers/${d.offerId}/accept`)
+      .set('Authorization', `Bearer ${firstRider.token}`);
     expect(lateRes.status).toBe(409);
     expect(lateRes.body.code).toBe('OFFER_EXPIRED');
 
     const order = await Order.findById(orderId).lean();
     expect(order.riderId).toBeNull();
+
+    // Next eligible rider must receive the offer
+    const d2 = await dispatchOrder(orderId, 2);
+    expect(d2.status).toBe('OFFERED');
+    expect(d2.riderId).not.toBe(firstRider.id);
   });
 
   test('14. retries dispatch with next eligible rider after rejection and expiry', async () => {

@@ -136,6 +136,50 @@ describe('Dispatch Concurrency Integration Tests (M4 Critical)', () => {
     ).rejects.toThrow();
   });
 
+  test('two different riders hitting HTTP accept on the exact same offer: only owner succeeds', async () => {
+    const actors = await request(app).post('/api/eval/actors').send({
+      riders: 2,
+      restaurants: 1,
+      customers: 1,
+      near: { lat: 10.123, lng: 76.123 },
+      rider_capacity: 2,
+    });
+    const [riderA, riderB] = actors.body.riders;
+    const restaurant = actors.body.restaurants[0];
+    const customer = actors.body.customers[0];
+
+    const orderId = await createReadyOrder({
+      restaurantId: restaurant.id,
+      restaurantToken: restaurant.token,
+      customerToken: customer.token,
+      key: 'two-riders-same-offer-1',
+    });
+
+    const d = await dispatchOrder(orderId, 1);
+    expect(d.status).toBe('OFFERED');
+    const winner = d.riderId === riderA.id ? riderA : riderB;
+    const loser = d.riderId === riderA.id ? riderB : riderA;
+
+    const [winnerRes, loserRes] = await Promise.all([
+      request(app)
+        .post(`/api/riders/${winner.id}/offers/${d.offerId}/accept`)
+        .set('Authorization', `Bearer ${winner.token}`),
+      request(app)
+        .post(`/api/riders/${loser.id}/offers/${d.offerId}/accept`)
+        .set('Authorization', `Bearer ${loser.token}`),
+    ]);
+
+    expect(winnerRes.status).toBe(200);
+    expect(loserRes.status).toBe(403);
+    expect(loserRes.body.code).toBe('OFFER_FORBIDDEN');
+
+    const orderDoc = await Order.findById(orderId).lean();
+    expect(String(orderDoc.riderId)).toBe(winner.id);
+
+    const loserDoc = await Rider.findById(loser.id).lean();
+    expect(loserDoc.activeOrderCount).toBe(0);
+  });
+
   test('parallel dispatch workers never create duplicate pending offers for the same order', async () => {
     const actors = await request(app).post('/api/eval/actors').send({
       riders: 5,
